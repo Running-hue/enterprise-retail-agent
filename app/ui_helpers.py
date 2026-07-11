@@ -66,4 +66,7 @@ def kpi_items(evidence: list[dict[str, Any]], limit: int = 6) -> list[dict[str, 
 
 
 def is_product_result(state: dict[str, Any]) -> bool:
-    return state.get("analysis_type") == "product_performance"
+    if state.get("analysis_type") == "product_performance":
+        return True
+    evidence = state.get("evidence", [])
+    return any(item.get("source_tool") == "analyze_product_performance" for item in evidence)

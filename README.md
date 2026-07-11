@@ -1,131 +1,52 @@
-# 基于 LangGraph 的企业零售运营分析工作流 Agent
+# 基于 LangGraph 的企业零售运营分析 Agent
 
-一个面向简历展示的独立企业数据项目：将自然语言零售问题路由到只读 SQL 或统计分析白名单工具，以结构化 Evidence 约束结论，并可生成 Word 运营报告和 Streamlit 交互页面。
+这是一个基于真实 UCI Online Retail 数据的证据约束分析 Demo。默认交互链路为：
 
-## 项目背景与业务目标
+```text
+Streamlit → FastAPI → LangGraph Workflow → Tools → Evidence Validator
+```
 
-零售运营团队经常需要回答国家销售排名、趋势、商品退货、RFM 客群和异常日期等问题。本项目把这些任务组织成可追踪、可验证、有限执行的 LangGraph 工作流，而不是允许模型任意执行代码。
-
-支持示例：
-
-- 销售额最高的五个国家是什么？
-- 分析英国最近六个月的销售趋势。
-- 哪些商品退货率最高？
-- 对客户进行 RFM 分群。
-- 分析英国市场并生成 Word 运营报告。
-- 找出销售异常日期并给出业务建议。
+CLI 仍直接调用 Workflow，便于本地调试和回归验证。FastAPI 不复制 SQL、统计分析、Evidence 或报告业务逻辑，只负责请求校验、调用现有 Workflow、JSON 序列化、安全文件下载和统一错误处理。
 
 ## 架构
 
 ```mermaid
 flowchart LR
-    U[用户 / CLI / Streamlit] --> S[Supervisor]
-    S -->|sql_query| SQL[SQL Agent]
-    S -->|statistical_analysis| A[Analysis Agent]
-    S -->|report_workflow| A
-    S -->|unsupported| F[Finalize]
-    SQL --> V[Evidence Validator]
+    U[用户] --> S[Streamlit]
+    S -->|HTTP / JSON| API[FastAPI /api/v1]
+    API --> W[LangGraph Workflow]
+    CLI[CLI 本地调试] --> W
+    W --> SUP[Supervisor]
+    SUP --> SQL[SQL Agent]
+    SUP --> ANA[Analysis Agent]
+    SQL --> T[只读 SQL Tool]
+    ANA --> A[六个白名单分析 Tool]
+    T --> V[Evidence Validator]
     A --> V
-    V -->|validated success + report| R[Report Agent]
-    V -->|other| F
+    V -->|仅 validated success| R[Report Agent]
+    V --> F[Finalize]
     R --> F
-    F --> M[(Success-only memory)]
 ```
 
-## 技术栈
+- Streamlit 默认不直接调用 Workflow，也不读取 SQLite 或本地输出目录。
+- FastAPI 通过依赖注入复用 `run_workflow()`；模块级 LangGraph 只编译一次，每次请求创建独立 State。
+- SQL 查询经过只读校验并使用 SQLite `mode=ro`。
+- Analysis Agent 只能调用六个白名单统计工具。
+- `incomplete`、`failed` 和 `unsupported` 不会被 API 改成成功，也不能获得正式报告下载。
+- CLI 使用 `python cli.py "问题"` 直接调用 Workflow，不经过 FastAPI。
 
-- Python 3.11
-- LangGraph、LangChain OpenAI、Qwen（可选在线增强）
-- SQLite、Pandas、NumPy
-- Matplotlib
-- Pydantic v2 structured evidence
-- python-docx
-- Streamlit
-- pytest
+## 环境与安装
 
-项目没有 PythonREPL、`eval` 或 `exec`，也不依赖棒球业务代码。
-
-## 数据来源
-
-生产数据来源是 UCI Online Retail，dataset ID `352`，典型字段包括发票、商品、数量、日期、价格、客户和国家。`tests/fixtures/retail_fixture.csv` 是确定性小型测试数据，只用于离线测试，不能代表完整 UCI 数据。
-
-## 数据清洗
-
-- 字段统一为 snake_case；
-- `invoice_date` 转换为 datetime；
-- `line_revenue = quantity * unit_price`；
-- 发票号以 `C` 开头或数量为负时标记 `is_return`；
-- 删除无效日期、零数量和非正价格；
-- 缺失 CustomerID 显式标记为 `guest`。
-
-## SQLite 表结构
-
-| 表 | 用途 |
-|---|---|
-| `transactions` | 清洗后的交易明细和退货标记 |
-| `customers` | 客户首末购买、订单数、净销售额 |
-| `products` | 商品数量、订单、净销售和退货行数 |
-| `daily_sales` | 日销售额、订单和客户聚合 |
-| `monthly_sales` | 月销售额、订单和客户聚合 |
-
-`transactions` 对日期、客户、商品、国家和发票号建立索引。
-
-## Agent 工作流
-
-Supervisor 的路由严格限制为：
-
-- `sql_query`
-- `statistical_analysis`
-- `report_workflow`
-- `unsupported`
-
-SQL Agent 只生成预定义业务意图对应的 SQLite 查询，执行前强制只读校验。Analysis Agent 只能调用六个白名单工具。每个节点记录开始、结束、耗时和状态。
-
-## Evidence 校验设计
-
-`ExecutionEvidence` 记录：指标、值、单位、来源工具、来源 SQL/表、筛选条件和支持数据。`ExecutionResult` 只有在以下条件满足时才能保持 `success`：
-
-1. 至少有一条 evidence；
-2. 每条 evidence 有 `source_tool`；
-3. SQL 结果记录 `source_query`；
-4. 回答中的数字能在 evidence 中找到；
-5. 工具失败或空数据不能伪装成功。
-
-只有验证通过的 success 才能生成正式报告和写入成功记忆。
-
-## SQL 安全设计
-
-- 仅允许 `SELECT` / `WITH`；
-- 拒绝写操作、DDL、PRAGMA、ATTACH、VACUUM 等；
-- 拒绝 SQL 注释和多语句；
-- SQLite `mode=ro` 只读连接；
-- 外层查询强制最多返回 200 行；
-- 错误返回 JSON 可序列化结构；
-- 记录原始 SQL 和实际包装执行 SQL。
-
-## 安装
+目标环境为 Python 3.11：
 
 ```powershell
-conda create -n enterprise-retail-env python=3.11 -y
 conda activate enterprise-retail-env
 python -m pip install -r requirements.txt
 ```
 
-项目不得安装 `pybaseball`、`langchain-anthropic` 或 PythonREPL 相关依赖。
+核心服务依赖包括 FastAPI、Uvicorn、HTTPX、LangGraph、Pandas、SQLite、Pydantic、Streamlit 和 python-docx。
 
-## 环境变量
-
-复制 `.env.example` 为 `.env` 并填写自己的 DashScope Key：
-
-```text
-DASHSCOPE_API_KEY=your_api_key_here
-DASHSCOPE_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1
-QWEN_MODEL=qwen-plus
-```
-
-`.env` 已被 Git 忽略。离线工作流与测试不要求真实 Key。
-
-## 数据下载、清洗和建库
+## 数据准备
 
 ```powershell
 python scripts/download_data.py
@@ -133,71 +54,134 @@ python scripts/clean_data.py
 python scripts/build_database.py
 ```
 
-网络不可用时，可明确使用测试 fixture 验证代码链路：
+数据处理生成：
+
+- `data/raw/online_retail.csv`
+- `data/processed/online_retail_clean.csv`
+- `database/retail.db`
+- 表：`transactions`、`customers`、`products`、`daily_sales`、`monthly_sales`
+
+测试 fixture 只能通过 `python scripts/download_data.py --use-fixture` 显式使用，不能冒充完整 UCI 数据。
+
+## 启动 Demo
+
+正常 Demo 必须使用两个终端，并先启动后端。
+
+终端 1：
 
 ```powershell
-python scripts/download_data.py --use-fixture
+conda activate enterprise-retail-env
+uvicorn app.api.main:app --host 127.0.0.1 --port 8000
 ```
 
-该命令会明确打印 fixture 身份，不会冒充完整数据。
+终端 2：
 
-## CLI
+```powershell
+conda activate enterprise-retail-env
+$env:BACKEND_URL="http://127.0.0.1:8000"
+streamlit run streamlit_app.py --server.port 8501
+```
+
+地址：
+
+- Streamlit：http://127.0.0.1:8501
+- Swagger：http://127.0.0.1:8000/docs
+- ReDoc：http://127.0.0.1:8000/redoc
+
+`BACKEND_URL` 默认就是 `http://127.0.0.1:8000`。当前没有自动回退到直接 Workflow 的前端模式；后端未启动时页面会明确提示先运行 FastAPI。
+
+## API 路由
+
+统一前缀：`/api/v1`
+
+| 方法 | 路由 | 用途 |
+|---|---|---|
+| GET | `/health` | 后端、数据库和 Workflow 就绪状态 |
+| GET | `/metadata` | 数据集日期与交易、国家、客户、商品数量 |
+| POST | `/analyze` | 调用现有 LangGraph Workflow |
+| GET | `/reports/{filename}` | 下载校验通过后生成的 `.docx` |
+| GET | `/charts/{filename}` | 获取 `.png/.jpg/.jpeg` 图表 |
+
+请求示例：
+
+```powershell
+$body = @{ query = "对客户进行 RFM 分群"; report_required = $false } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/analyze -ContentType application/json -Body $body
+```
+
+响应结构示例：
+
+```json
+{
+  "status": "success",
+  "answer": "...",
+  "route": "statistical_analysis",
+  "task_plan": ["..."],
+  "sql": "",
+  "result_data": [],
+  "evidence": [],
+  "chart_urls": ["/api/v1/charts/sales_trend.png"],
+  "report_url": null,
+  "errors": [],
+  "execution_trace": []
+}
+```
+
+`AnalyzeRequest.query` 会去除首尾空格，不能为空，最大长度 2000，且拒绝额外字段，因此客户端不能传入数据库路径、输出路径或 API Key。
+
+## JSON 与错误安全
+
+统一序列化支持：
+
+- `Decimal`（以字符串保留精度）
+- `datetime`、`date`、Pandas `Timestamp`
+- Pydantic Model
+- NumPy 标量
+- DataFrame、Series
+- `NaN`、正负无穷统一转为 `null`
+- `Path` 只保留文件名，不返回本地绝对路径
+
+Workflow 异常会返回安全的 `failed` 响应，不向客户端返回 traceback、`.env` 内容、API Key 或 Windows 本地绝对路径。
+
+## 下载安全
+
+报告只允许来自 `outputs/reports` 的 `.docx`；图表只允许来自 `outputs/charts` 的 `.png/.jpg/.jpeg`。服务使用 `Path.resolve()` 和 `is_relative_to()` 校验最终路径，拒绝绝对路径、路径穿越、URL 编码穿越、非法扩展名和不存在文件。Streamlit 通过 API 下载，不直接打开后端文件路径。
+
+## CORS
+
+仅允许本地 Streamlit 来源：
+
+- `http://localhost:8501`
+- `http://127.0.0.1:8501`
+- `http://localhost:8502`
+- `http://127.0.0.1:8502`
+
+没有使用通配符来源。
+
+## CLI 调试
 
 ```powershell
 python cli.py "销售额最高的五个国家是什么？"
-python cli.py "分析英国市场最近六个月的销售趋势"
+python cli.py "分析英国最近六个月的销售趋势"
 python cli.py "对客户进行 RFM 分群"
 python cli.py "分析英国市场并生成报告" --report
 ```
 
-CLI 输出计划、路由、SQL、分析结果、Evidence、图表、报告路径、状态和节点 trace。
-
-## Streamlit
-
-```powershell
-streamlit run streamlit_app.py
-```
-
-页面展示数据简介、日期范围、示例问题、计划、节点、SQL、表格、指标、图表、Evidence、结论、错误和 Word 下载。`incomplete`/`failed` 不提供正式报告下载。
+CLI 保持直接调用 Workflow，适合后端之外的本地诊断。
 
 ## 测试
 
 ```powershell
-python -m compileall app scripts tests cli.py streamlit_app.py
+python -m compileall app tests cli.py streamlit_app.py
 python -m pytest -q
 ```
 
-真实 Qwen 人工 smoke：
+离线测试覆盖原有 SQL 安全、Evidence、RFM、报告和工作流，以及 API health/metadata/analyze、状态保持、依赖覆盖、请求隔离、严格序列化、路径穿越和 Streamlit backend client 异常。
 
-```powershell
-python scripts/smoke_test_qwen.py
-```
+## 当前边界
 
-离线测试覆盖 SQL 注入/写操作、多语句、row limit、空数据、六类分析、RFM、图表、Evidence、Supervisor 12+ 路由、报告门控、Word 生成、SQL/分析工作流、unsupported、有限 trace 和敏感配置。
-
-## 项目截图
-
-建议在真实数据建库后补充以下截图（当前仅为占位说明）：
-
-- Streamlit 首页与执行计划；
-- 国家销售排名结果；
-- 英国趋势图；
-- RFM 分群表；
-- Word 报告预览。
-
-## 已知限制
-
-- 规则型 Supervisor 和 SQL 模板覆盖核心演示问题，不是通用 NL2SQL；
-- fixture 仅用于测试，结论不代表真实 Online Retail 数据；
-- 货币未进行汇率或税费标准化；
-- RFM 分位数在极小数据集上只适合作为流程验证；
-- Qwen 在线调用受账户、网络和服务可用性影响；
-- 当前成功记忆为本地 JSONL，尚未提供企业级权限和版本治理。
-
-## 后续优化
-
-- 在保持 SQL AST 安全校验的前提下增加 schema-grounded Qwen NL2SQL；
-- 增加数据质量监控、指标口径配置和多币种处理；
-- 使用持久化 checkpoint 和审计日志；
-- 增加用户权限、租户隔离和报告模板；
-- 增加真实数据上的回归基准，但不宣称未经测量的准确率或性能收益。
+- 当前没有用户认证、租户隔离、JWT 或权限系统。
+- 当前只适合本地演示或受控网络环境。
+- 不宣称高并发、生产级鉴权、云原生、微服务或横向扩缩容能力。
+- 没有 Redis、Celery、Kafka 或 Docker 编排。
+- Qwen 客户端模块存在，但当前规则型 Workflow 的核心离线链路不要求真实 Key。
