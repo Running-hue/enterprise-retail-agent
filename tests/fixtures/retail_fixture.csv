@@ -1,0 +1,15 @@
+InvoiceNo,StockCode,Description,Quantity,InvoiceDate,UnitPrice,CustomerID,Country
+10001,A1,Widget,10,2023-01-05 10:00:00,5.0,101,United Kingdom
+10002,A1,Widget,5,2023-02-05 10:00:00,5.0,101,United Kingdom
+10003,B2,Gadget,8,2023-03-10 09:00:00,10.0,102,France
+C10003,B2,Gadget,-2,2023-03-12 09:00:00,10.0,102,France
+10004,C3,Lamp,3,2023-04-15 12:00:00,20.0,103,Germany
+10005,A1,Widget,20,2023-05-20 08:00:00,5.0,104,United Kingdom
+10006,D4,Mug,12,2023-06-01 11:00:00,3.0,,United Kingdom
+10007,B2,Gadget,7,2023-07-07 14:00:00,10.0,102,France
+10008,C3,Lamp,4,2023-08-08 15:00:00,20.0,103,Germany
+10009,A1,Widget,30,2023-09-09 16:00:00,5.0,101,United Kingdom
+10010,E5,Book,6,2023-10-10 17:00:00,15.0,105,Spain
+10011,E5,Book,10,2023-11-11 18:00:00,15.0,105,Spain
+10012,A1,Widget,100,2023-12-12 19:00:00,5.0,101,United Kingdom
+C10012,A1,Widget,-5,2023-12-14 19:00:00,5.0,101,United Kingdom
