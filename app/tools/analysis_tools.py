@@ -85,13 +85,14 @@ def analyze_country_performance(top_n: int = 10, database_path: Path = DATABASE_
     return ExecutionResult(status="success", answer=f"{top['country']} leads with revenue {format_numeric_value(top_revenue, 'currency')}.", evidence=[evidence], data=grouped.to_dict("records"))
 
 
-def analyze_product_performance(top_n: int = 10, database_path: Path = DATABASE_PATH) -> ExecutionResult:
+def analyze_product_performance(top_n: int = 10, exclude_non_merchandise: bool = True, database_path: Path = DATABASE_PATH) -> ExecutionResult:
     """Rank products by sales, quantity, orders, returns, and contribution."""
     frame = _read("SELECT stock_code, description, invoice_no, quantity, line_revenue, is_return FROM transactions", database_path=database_path)
     if frame.empty:
         return _empty("analyze_product_performance", "no transactions")
     original_rows = len(frame)
-    frame = filter_product_lines(frame)
+    if exclude_non_merchandise:
+        frame = filter_product_lines(frame)
     if frame.empty:
         return _empty("analyze_product_performance", "no merchandise transactions after non-product filtering")
     grouped = frame.groupby(["stock_code", "description"]).agg(revenue=("line_revenue", "sum"), quantity=("quantity", "sum"), orders=("invoice_no", "nunique"), return_rate=("is_return", "mean")).reset_index()
@@ -100,7 +101,7 @@ def analyze_product_performance(top_n: int = 10, database_path: Path = DATABASE_
     grouped = grouped.sort_values("revenue", ascending=False).head(top_n)
     top = grouped.iloc[0]
     top_revenue = quantize_money(top["revenue"])
-    evidence = ExecutionEvidence(metric="top_product_revenue", value=top_revenue, unit="currency", source_tool="analyze_product_performance", source_table="transactions", filters={"top_n": top_n, "non_product_filter": PRODUCT_FILTER_DESCRIPTION}, supporting_data=[{"stock_code": top["stock_code"], "raw_value": float(top["revenue"]), "normalized_value": str(top_revenue), "filter_description": PRODUCT_FILTER_DESCRIPTION, "excluded_rows": original_rows - len(frame)}] + grouped.to_dict("records"))
+    evidence = ExecutionEvidence(metric="top_product_revenue", value=top_revenue, unit="currency", source_tool="analyze_product_performance", source_table="transactions", filters={"top_n": top_n, "exclude_non_merchandise": exclude_non_merchandise, "non_product_filter": PRODUCT_FILTER_DESCRIPTION if exclude_non_merchandise else "disabled"}, supporting_data=[{"stock_code": top["stock_code"], "raw_value": float(top["revenue"]), "normalized_value": str(top_revenue), "filter_description": PRODUCT_FILTER_DESCRIPTION if exclude_non_merchandise else "disabled", "excluded_rows": original_rows - len(frame)}] + grouped.to_dict("records"))
     return ExecutionResult(status="success", answer=f"{top['description']} is the top product with revenue {format_numeric_value(top_revenue, 'currency')}.", evidence=[evidence], data=grouped.to_dict("records"))
 
 

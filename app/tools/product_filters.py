@@ -16,7 +16,7 @@ NON_PRODUCT_DESCRIPTION_PATTERNS = (
 )
 
 PRODUCT_FILTER_DESCRIPTION = (
-    "已排除邮费、运费、银行/平台手续费、折扣、佣金及手工调整等非商品交易行"
+    "已排除邮费、折扣、手续费和人工调整记录"
 )
 
 

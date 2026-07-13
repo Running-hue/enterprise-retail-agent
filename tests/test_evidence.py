@@ -28,3 +28,9 @@ def test_truly_different_money_is_rejected():
     evidence = ExecutionEvidence(metric="top_country_revenue", value="9025222.08", unit="currency", source_tool="test")
     result = validate_execution_result(ExecutionResult(status="success", answer="Revenue is 9025222.09", evidence=[evidence]))
     assert result.status == "incomplete"
+
+
+def test_unbacked_numeric_list_marker_is_rejected():
+    evidence = ExecutionEvidence(metric="revenue", value=10, unit="currency", source_tool="test")
+    result = validate_execution_result(ExecutionResult(status="success", answer="987. Revenue is 10", evidence=[evidence]))
+    assert result.status == "incomplete"

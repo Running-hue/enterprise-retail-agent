@@ -8,6 +8,7 @@ from app.api.dependencies import WorkflowCallable, get_database_path, get_workfl
 from app.api.schemas import AnalyzeRequest, AnalyzeResponse, HealthResponse, MetadataResponse
 from app.api.services import database_is_ready, load_metadata, resolve_download, state_to_response
 from app.config import CHART_DIR, REPORT_DIR
+from app.config import get_agent_mode
 
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/api/v1")
 def health(database_path: Path = Depends(get_database_path), workflow: WorkflowCallable = Depends(get_workflow)) -> HealthResponse:
     database_ready = database_is_ready(database_path)
     workflow_ready = callable(workflow)
-    return HealthResponse(status="ok" if database_ready and workflow_ready else "degraded", database_ready=database_ready, workflow_ready=workflow_ready)
+    return HealthResponse(status="ok" if database_ready and workflow_ready else "degraded", database_ready=database_ready, workflow_ready=workflow_ready, agent_mode=get_agent_mode())
 
 
 @router.get("/metadata", response_model=MetadataResponse)

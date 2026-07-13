@@ -11,7 +11,7 @@ STATUS_LABELS = {
     "success": "✅ 分析完成",
     "incomplete": "⚠️ 分析未完成：证据或信息不足",
     "failed": "❌ 分析失败",
-    "unsupported": "ℹ️ 暂不支持该分析请求",
+    "unsupported": "ℹ️ 暂不支持此问题",
     "running": "⏳ 正在分析",
 }
 

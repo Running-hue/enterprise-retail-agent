@@ -39,7 +39,7 @@ def api_client(retail_db):
 def test_health_returns_200_and_correct_database_state(api_client):
     response = api_client.get("/api/v1/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "database_ready": True, "workflow_ready": True, "version": "1.0.0"}
+    assert response.json() == {"status": "ok", "database_ready": True, "workflow_ready": True, "version": "1.0.0", "agent_mode": "rules"}
 
 
 def test_health_reports_missing_database(tmp_path):

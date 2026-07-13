@@ -2,6 +2,17 @@ from typing import Any, TypedDict
 
 
 class EnterpriseState(TypedDict, total=False):
+    request_id: str
+    agent_mode: str
+    model_name: str
+    llm_used: bool
+    llm_call_count: int
+    llm_nodes: list[str]
+    llm_errors: list[str]
+    total_duration_ms: float
+    node_timings: list[dict[str, Any]]
+    sql_retry_count: int
+    finalizer_retry_count: int
     messages: list[str]
     user_query: str
     route: str
