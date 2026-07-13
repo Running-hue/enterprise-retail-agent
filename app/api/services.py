@@ -79,6 +79,17 @@ def state_to_response(state: dict[str, Any]) -> dict[str, Any]:
         "report_url": report_url,
         "errors": [sanitize_text(str(item)) for item in errors if item],
         "execution_trace": state.get("trace", []),
+        "request_id": state.get("request_id", ""),
+        "agent_mode": state.get("agent_mode", "qwen"),
+        "model_name": state.get("model_name", ""),
+        "llm_used": state.get("llm_used", False),
+        "llm_call_count": state.get("llm_call_count", 0),
+        "llm_nodes": state.get("llm_nodes", []),
+        "llm_errors": state.get("llm_errors", []),
+        "total_duration_ms": state.get("total_duration_ms", 0),
+        "node_timings": state.get("node_timings", []),
+        "sql_retry_count": state.get("sql_retry_count", 0),
+        "finalizer_retry_count": state.get("finalizer_retry_count", 0),
     })
 
 

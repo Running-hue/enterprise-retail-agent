@@ -28,4 +28,12 @@ def load_settings() -> dict[str, str]:
             "https://dashscope.aliyuncs.com/compatible-mode/v1",
         ),
         "model": os.getenv("QWEN_MODEL", "qwen-plus"),
+        "agent_mode": os.getenv("AGENT_MODE", "qwen").strip().lower(),
     }
+
+
+def get_agent_mode() -> str:
+    mode = os.getenv("AGENT_MODE", "qwen").strip().lower()
+    if mode not in {"qwen", "rules"}:
+        raise ValueError("AGENT_MODE must be 'qwen' or 'rules'")
+    return mode

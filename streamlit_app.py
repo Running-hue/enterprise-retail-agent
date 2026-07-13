@@ -130,6 +130,14 @@ if state:
     with st.expander("完整 Evidence 与 Supporting Data", expanded=False):
         st.json({"evidence": evidence})
     with st.expander("技术执行详情", expanded=False):
+        st.write("**请求 ID：**", state.get("request_id", ""))
+        st.write("**Agent 模式：**", state.get("agent_mode", ""))
+        st.write("**模型名称：**", state.get("model_name", "") or "规则模式")
+        st.write("**LLM 调用次数：**", state.get("llm_call_count", 0))
+        st.write("**LLM 调用节点：**", state.get("llm_nodes", []))
+        st.write("**总耗时（ms）：**", state.get("total_duration_ms", 0))
+        st.write("**节点耗时：**")
+        st.dataframe(pd.DataFrame(state.get("node_timings", [])), use_container_width=True, hide_index=True)
         st.write("**路由：**", route)
         st.write("**技术节点：**", state.get("current_step", ""))
         st.json(state.get("execution_trace", []))

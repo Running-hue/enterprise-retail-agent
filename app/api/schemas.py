@@ -27,6 +27,17 @@ class AnalyzeResponse(BaseModel):
     report_url: str | None = None
     errors: list[str] = Field(default_factory=list)
     execution_trace: list[dict[str, Any]] = Field(default_factory=list)
+    request_id: str = ""
+    agent_mode: Literal["qwen", "rules"] = "qwen"
+    model_name: str = ""
+    llm_used: bool = False
+    llm_call_count: int = 0
+    llm_nodes: list[str] = Field(default_factory=list)
+    llm_errors: list[str] = Field(default_factory=list)
+    total_duration_ms: float = 0
+    node_timings: list[dict[str, Any]] = Field(default_factory=list)
+    sql_retry_count: int = 0
+    finalizer_retry_count: int = 0
 
 
 class HealthResponse(BaseModel):
@@ -34,6 +45,7 @@ class HealthResponse(BaseModel):
     database_ready: bool
     workflow_ready: bool
     version: str = "1.0.0"
+    agent_mode: Literal["qwen", "rules"] = "qwen"
 
 
 class MetadataResponse(BaseModel):
